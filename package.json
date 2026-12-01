@@ -1,19 +1,19 @@
 {
-  "name": "mundos-ia",
+  "name": "versos-ia",
   "version": "1.0.0",
-  "description": "Programa de consola que crea mundos imaginarios: valida los parametros, guarda un JSON, pide la descripcion a un modelo de texto y genera la imagen con un modelo de imagenes.",
+  "description": "Programa de consola que crea versos para mundos imaginarios: valida los parametros, guarda un JSON, pide el verso a un modelo de texto y genera el audio con un modelo de voz.",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [
-    "mundos",
+    "versos",
     "ia",
     "nodejs",
     "sena",
     "generador",
-    "imagenes"
+    "audio"
   ],
   "author": "Jonathan Martinez",
   "license": "MIT",

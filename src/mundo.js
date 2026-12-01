@@ -1,6 +1,6 @@
 // src/mundo.js
-// Responsabilidad: validar los argumentos, crear el objeto del mundo,
-// guardarlo en JSON y volver a leerlo desde el archivo.
+// Responsabilidad: validar los argumentos, crear el objeto del mundo
+// (con sus 3 sentimientos), guardarlo en JSON y volver a leerlo desde el archivo.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,7 +8,7 @@ const hash = require('object-hash');
 
 // Ejemplo de uso que mostramos cuando algún argumento está mal.
 const USO =
-  'Uso: npm start -- "<situacion>" "<mundo>" <color1> <color2> <color3> <color4> <color5>';
+  'Uso: npm start -- "<situacion>" "<mundo>" <sentimiento1> <sentimiento2> <sentimiento3>';
 
 // Ruta de la carpeta data/ construida a partir de la ubicación de ESTE archivo
 // (pista de rutas de la ficha), no del lugar desde donde se ejecuta.
@@ -16,10 +16,10 @@ const CARPETA_DATA = path.join(__dirname, '..', 'data');
 
 // paso 1: validar los argumentos que llegan desde process.argv
 function validarArgumentos(args) {
-  // 1.1 Deben llegar exactamente 7 argumentos.
-  if (args.length !== 7) {
+  // 1.1 Deben llegar exactamente 5 argumentos (situacion, mundo y 3 sentimientos).
+  if (args.length !== 5) {
     throw new Error(
-      `Se esperaban 7 argumentos (situacion, mundo y 5 colores) y llegaron ${args.length}. ` +
+      `Se esperaban 5 argumentos (situacion, mundo y 3 sentimientos) y llegaron ${args.length}. ` +
         'Recuerda escribir la situacion y el mundo entre comillas.'
     );
   }
@@ -30,10 +30,10 @@ function validarArgumentos(args) {
     throw new Error('Ningún argumento puede estar vacío ni tener solo espacios.');
   }
 
-  // 1.3 Los 5 colores deben ser distintos (sin distinguir mayúsculas de minúsculas).
-  const colores = args.slice(2).map((color) => color.trim().toLowerCase());
-  if (new Set(colores).size !== 5) {
-    throw new Error('Los 5 colores deben ser distintos entre sí.');
+  // 1.3 Los 3 sentimientos deben ser distintos (sin distinguir mayúsculas de minúsculas).
+  const sentimientos = args.slice(2).map((sentimiento) => sentimiento.trim().toLowerCase());
+  if (new Set(sentimientos).size !== 3) {
+    throw new Error('Los 3 sentimientos deben ser distintos entre sí.');
   }
 }
 
@@ -43,18 +43,18 @@ function crearMundo(args) {
 
   const situacion = args[0].trim();
   const mundo = args[1].trim();
-  const colores = args.slice(2).map((color) => color.trim());
+  const sentimientos = args.slice(2).map((sentimiento) => sentimiento.trim());
 
-  // El id son los primeros 8 caracteres del hash de { situacion, mundo, colores }.
+  // El id son los primeros 8 caracteres del hash de { situacion, mundo, sentimientos }.
   // NO incluimos creadoEn: si lo incluyéramos, el id cambiaría en cada ejecución
-  // y nunca podríamos reutilizar el JSON, el .txt ni la imagen.
-  const id = hash({ situacion, mundo, colores }).slice(0, 8);
+  // y nunca podríamos reutilizar el JSON, el .txt ni el audio.
+  const id = hash({ situacion, mundo, sentimientos }).slice(0, 8);
 
   return {
     id,
     situacion,
     mundo,
-    colores,
+    sentimientos,
     creadoEn: new Date().toISOString(),
   };
 }

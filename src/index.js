@@ -5,20 +5,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { USO, crearMundo, guardarMundo, leerMundo } = require('./mundo');
-const { describirMundo } = require('./texto');
-const { generarImagen } = require('./imagen');
+const { escribirVerso } = require('./verso');
+const { generarVoz } = require('./voz');
 
 // Rutas construidas desde la ubicación de este archivo (no desde donde se ejecuta).
 const RUTA_ENV = path.join(__dirname, '..', '.env');
-const CARPETA_DESCRIPCIONES = path.join(__dirname, '..', 'descripciones');
-const CARPETA_IMAGENES = path.join(__dirname, '..', 'imagenes');
+const CARPETA_VERSOS = path.join(__dirname, '..', 'versos');
+const CARPETA_AUDIOS = path.join(__dirname, '..', 'audios');
 
-function rutaDescripcion(id) {
-  return path.join(CARPETA_DESCRIPCIONES, `mundo_${id}.txt`);
+function rutaVerso(id) {
+  return path.join(CARPETA_VERSOS, `mundo_${id}.txt`);
 }
 
-function rutaImagen(id) {
-  return path.join(CARPETA_IMAGENES, `mundo_${id}.jpg`);
+function rutaAudio(id) {
+  return path.join(CARPETA_AUDIOS, `mundo_${id}.wav`);
 }
 
 // Traducimos los errores técnicos a mensajes claros en español (Parte 5).
@@ -39,7 +39,11 @@ function mensajeClaro(error) {
   if (error.estado === 402 || error.estado === 429) {
     return 'Superaste el límite gratuito. Espera un momento (revisa el encabezado retry-after si existe).';
   }
-  // Modelo o URL incorrectos.
+  // Petición rechazada (por ejemplo, el verso supera los 200 caracteres).
+  if (error.estado === 400) {
+    return 'El servicio rechazó la petición. Revisa el modelo, la voz o que el verso no supere los 200 caracteres.';
+  }
+  // Modelo, voz o URL incorrectos.
   if (error.estado === 404 || error.estado === 410) {
     return 'El modelo o la URL no existen. Revisa tu configuración.';
   }
@@ -72,52 +76,52 @@ async function main() {
   const rutaJson = guardarMundo(mundo);
   console.log(`Paso 1: mundo guardado en data/mundo_${mundo.id}.json`);
 
-  // ------------- Paso 2: leer el JSON y pedir la descripción ------------------
-  const rutaTxt = rutaDescripcion(mundo.id);
-  let descripcion;
+  // ------------- Paso 2: leer el JSON y pedir el verso ------------------
+  const rutaTxt = rutaVerso(mundo.id);
+  let verso;
 
   if (fs.existsSync(rutaTxt)) {
-    // Ahorro de cuota: ya teníamos la descripción.
-    descripcion = fs.readFileSync(rutaTxt, 'utf-8');
-    console.log('Paso 2: la descripción ya existía, no se llamó al modelo de texto.');
+    // Ahorro de cuota: ya teníamos el verso.
+    verso = fs.readFileSync(rutaTxt, 'utf-8');
+    console.log('Paso 2: el verso ya existía, no se llamó al modelo de texto.');
   } else {
     try {
       // Consultamos el JSON guardado, no el objeto que teníamos en memoria.
       const mundoLeido = leerMundo(rutaJson);
-      descripcion = await describirMundo(mundoLeido);
+      verso = await escribirVerso(mundoLeido);
     } catch (error) {
       console.error(`Paso 2: ${mensajeClaro(error)}`);
       process.exitCode = 1;
       return;
     }
-    fs.mkdirSync(CARPETA_DESCRIPCIONES, { recursive: true });
-    fs.writeFileSync(rutaTxt, descripcion, 'utf-8');
-    console.log(`Paso 2: descripción guardada en descripciones/mundo_${mundo.id}.txt`);
+    fs.mkdirSync(CARPETA_VERSOS, { recursive: true });
+    fs.writeFileSync(rutaTxt, verso, 'utf-8');
+    console.log(`Paso 2: verso guardado en versos/mundo_${mundo.id}.txt`);
   }
 
-  // ------------------- Paso 3: generar y guardar la imagen --------------------
-  const rutaJpg = rutaImagen(mundo.id);
+  // ------------------- Paso 3: generar y guardar el audio --------------------
+  const rutaWav = rutaAudio(mundo.id);
 
-  if (fs.existsSync(rutaJpg)) {
-    // Ahorro de cuota: ya teníamos la imagen.
-    console.log('Paso 3: la imagen ya existía, no se llamó al modelo de imágenes.');
+  if (fs.existsSync(rutaWav)) {
+    // Ahorro de cuota: ya teníamos el audio.
+    console.log('Paso 3: el audio ya existía, no se llamó al modelo de voz.');
   } else {
     let bytes;
     try {
-      // La descripción se lee desde el archivo .txt guardado en el paso 2.
-      bytes = await generarImagen(descripcion);
+      // El verso se lee desde el archivo .txt guardado en el paso 2.
+      bytes = await generarVoz(verso);
     } catch (error) {
       console.error(`Paso 3: ${mensajeClaro(error)}`);
       process.exitCode = 1;
       return;
     }
-    fs.mkdirSync(CARPETA_IMAGENES, { recursive: true });
+    fs.mkdirSync(CARPETA_AUDIOS, { recursive: true });
     // Los bytes se guardan tal cual, SIN pasar 'utf-8'.
-    fs.writeFileSync(rutaJpg, bytes);
-    console.log(`Paso 3: imagen guardada en imagenes/mundo_${mundo.id}.jpg`);
+    fs.writeFileSync(rutaWav, bytes);
+    console.log(`Paso 3: audio guardado en audios/mundo_${mundo.id}.wav`);
   }
 
-  console.log('Listo. Revisa la carpeta imagenes/');
+  console.log('Listo. Escucha la carpeta audios/');
 }
 
 main();

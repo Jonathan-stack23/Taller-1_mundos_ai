@@ -1,30 +1,31 @@
-# mundos-ia
+# versos-ia
 
-Programa de consola que crea **mundos imaginarios** en tres pasos: guarda los datos en un
-JSON, le pide a un modelo de lenguaje la descripción de una imagen y genera esa imagen con
-un modelo de imágenes.
+Programa de consola que crea **versos para mundos imaginarios** en tres pasos: guarda los
+datos en un JSON, le pide a un modelo de lenguaje un verso literario y genera el audio del
+verso con un modelo de texto a voz.
 
 Este taller integra lo visto en las sesiones 0 a 5 (Node.js del SENA).
 
 ## ¿Qué hace el programa?
 
-1. Recibe por parámetros una **situación**, un **mundo** y **5 colores**.
+1. Recibe por parámetros una **situación**, un **mundo** y **3 sentimientos**.
 2. Los valida y los guarda en un objeto JSON en `data/mundo_<id>.json`.
 3. Vuelve a leer ese JSON y lo envía por `fetch` a un modelo de lenguaje (texto) para que
-   escriba la descripción de una imagen del mundo. La guarda en `descripciones/mundo_<id>.txt`.
-4. Envía esa descripción a un modelo de imágenes y guarda la imagen en `imagenes/mundo_<id>.jpg`.
+   escriba un verso literario corto. Lo guarda en `versos/mundo_<id>.txt`.
+4. Envía ese verso a un modelo de voz (texto a voz) y guarda el audio en
+   `audios/mundo_<id>.wav`.
 
 ```
-[Terminal: situación, mundo y 5 colores]
+[Terminal: situación, mundo y 3 sentimientos]
                 │  process.argv
                 ▼
  data/mundo_<id>.json              (objeto JSON)
                 │  se lee el JSON guardado
                 ▼
- API de TEXTO  (fetch)  ───►  descripciones/mundo_<id>.txt
-                │  se envía la descripción
+ API de TEXTO  (fetch)  ───►  versos/mundo_<id>.txt
+                │  se envía el verso
                 ▼
- API de IMAGEN (fetch)  ───►  imagenes/mundo_<id>.jpg
+ API de VOZ    (fetch)  ───►  audios/mundo_<id>.wav
 ```
 
 ## Servicios gratuitos usados
@@ -32,23 +33,28 @@ Este taller integra lo visto en las sesiones 0 a 5 (Node.js del SENA).
 | Paso | Servicio | Modelo | Enlace |
 | --- | --- | --- | --- |
 | Texto | Groq | `openai/gpt-oss-20b` | https://console.groq.com/keys |
-| Imagen | Pollinations | FLUX (sin clave) | https://pollinations.ai |
+| Voz | Groq (Orpheus) | `canopylabs/orpheus-v1-english` | https://console.groq.com/docs/text-to-speech |
 
-- Groq: plan gratuito con 30 peticiones por minuto y 1.000 por día.
-- Pollinations: servicio gratuito **sin clave** que devuelve los bytes de la imagen
-  directamente; su plan gratuito permite **1 imagen cada ~45 s** (si se pide otra antes,
-  responde 402 y el programa lo avisa).
+- **Groq (texto):** plan gratuito de 30 peticiones por minuto y 1.000 por día.
+- **Groq (voz):** usa la **misma clave** de Groq. Orpheus V1 English habla **inglés** y admite
+  hasta **200 caracteres** por petición; su cuota gratuita es más pequeña que la de texto.
 
-> Se empezó con **NVIDIA FLUX.1-schnell**, pero su endpoint de imágenes dejó de responder
-> (timeout / error 422 según el modelo). Por eso el módulo `imagen.js` detecta el servicio
-> desde `IMAGEN_URL`: si la URL es de Pollinations usa una petición **GET sin clave**
-> (los bytes llegan con `arrayBuffer`), y si no, usa el modo **POST con clave y base64**.
+> **Alternativa en español:** el módulo `voz.js` también funciona con **Cloudflare Workers AI ·
+> Deepgram Aura-2** (`@cf/deepgram/aura-2-es`). En ese caso necesitas un **Account ID** y un
+> **token** de Cloudflare, y el `.env` cambia (`VOZ_URL`, `VOZ_MODELO`, `VOZ_NOMBRE`,
+> `VERSO_IDIOMA=español`). Para elegir un servicio u otro, el módulo revisa si `VOZ_URL`
+> contiene `cloudflare`.
+
+> **Importante:** el idioma del verso debe coincidir con el idioma de la voz (variable
+> `VERSO_IDIOMA` del `.env`). Con Orpheus (inglés) usa `VERSO_IDIOMA=English`; con Aura-2
+> (español) usa `VERSO_IDIOMA=español`.
 
 ## Requisitos
 
 - **Node.js 20.12 o superior** (el programa usa `process.loadEnvFile`). Comprueba con `node -v`.
 - `npm` y `git`.
-- Una cuenta gratuita en Groq. El servicio de imagen (Pollinations) **no** necesita cuenta.
+- Una cuenta gratuita en Groq (para texto y voz).
+- Un reproductor de audio en tu equipo (cualquiera que abra archivos `.wav`).
 
 ## Configuración
 
@@ -64,8 +70,11 @@ Este taller integra lo visto en las sesiones 0 a 5 (Node.js del SENA).
    TEXTO_API_KEY=gsk_...tu_clave_de_groq
    TEXTO_URL=https://api.groq.com/openai/v1/chat/completions
    TEXTO_MODELO=openai/gpt-oss-20b
-   IMAGEN_API_KEY=
-   IMAGEN_URL=https://image.pollinations.ai/prompt
+   VOZ_API_KEY=gsk_...tu_clave_de_groq
+   VOZ_URL=https://api.groq.com/openai/v1/audio/speech
+   VOZ_MODELO=canopylabs/orpheus-v1-english
+   VOZ_NOMBRE=hannah
+   VERSO_IDIOMA=English
    ```
 
 3. Instala las dependencias:
@@ -79,8 +88,11 @@ Este taller integra lo visto en las sesiones 0 a 5 (Node.js del SENA).
 | `TEXTO_API_KEY` | Clave del servicio de texto (Groq). |
 | `TEXTO_URL` | URL del endpoint de texto. |
 | `TEXTO_MODELO` | Nombre del modelo de texto. |
-| `IMAGEN_API_KEY` | Clave del servicio de imágenes. Se deja **vacía** con Pollinations (no la necesita); se usa si cambias a otro servicio como NVIDIA. |
-| `IMAGEN_URL` | URL del endpoint de imágenes. |
+| `VOZ_API_KEY` | Clave del servicio de voz (con Groq es la misma que la de texto). |
+| `VOZ_URL` | URL del endpoint de voz. |
+| `VOZ_MODELO` | Nombre del modelo de voz. |
+| `VOZ_NOMBRE` | Voz que se usa en el audio (con Orpheus: `autumn`, `diana`, `hannah`, `austin`, `daniel`, `troy`). |
+| `VERSO_IDIOMA` | Idioma del verso; debe coincidir con el de la voz. |
 
 ## Ejemplo de uso
 
@@ -88,38 +100,38 @@ Las comillas son necesarias: sin ellas, cada palabra de la situación o del mund
 como un argumento distinto.
 
 ```powershell
-npm start -- "Una tormenta eléctrica amenaza la ciudad flotante" "Aerópolis, un archipiélago de islas que flotan sobre las nubes" rojo azul verde dorado violeta
+npm start -- "Una tormenta eléctrica amenaza la ciudad flotante" "Aerópolis, un archipiélago de islas que flotan sobre las nubes" nostalgia miedo esperanza
 ```
 
 Salida esperada:
 
 ```
 Paso 1: mundo guardado en data/mundo_3f9a1c2e.json
-Paso 2: descripción guardada en descripciones/mundo_3f9a1c2e.txt
-Paso 3: imagen guardada en imagenes/mundo_3f9a1c2e.jpg
-Listo. Revisa la carpeta imagenes/
+Paso 2: verso guardado en versos/mundo_3f9a1c2e.txt
+Paso 3: audio guardado en audios/mundo_3f9a1c2e.wav
+Listo. Escucha la carpeta audios/
 ```
 
 Si ejecutas **el mismo comando otra vez**, el programa no llama a ninguna API (ahorra la cuota):
 
 ```
 Paso 1: mundo guardado en data/mundo_3f9a1c2e.json
-Paso 2: la descripción ya existía, no se llamó al modelo de texto.
-Paso 3: la imagen ya existía, no se llamó al modelo de imágenes.
+Paso 2: el verso ya existía, no se llamó al modelo de texto.
+Paso 3: el audio ya existía, no se llamó al modelo de voz.
 ```
 
 ## Estructura de carpetas
 
 ```
-mundos-ia/
+versos-ia/
 ├── src/
 │   ├── index.js     # orquesta los pasos 1 a 3
 │   ├── mundo.js     # valida los argumentos, crea el objeto y lo guarda o lee (JSON)
-│   ├── texto.js     # consulta al modelo de lenguaje (fetch)
-│   └── imagen.js    # consulta al modelo de imágenes (fetch) y devuelve los bytes
+│   ├── verso.js     # consulta al modelo de lenguaje (fetch) y devuelve el verso
+│   └── voz.js       # consulta al modelo de voz (fetch) y devuelve los bytes del audio
 ├── data/            # se crea al ejecutar (JSON de cada mundo)
-├── descripciones/   # se crea al ejecutar (.txt de cada descripción)
-├── imagenes/        # se crea al ejecutar (.jpg de cada imagen)
+├── versos/          # se crea al ejecutar (.txt de cada verso)
+├── audios/          # se crea al ejecutar (.wav de cada audio)
 ├── evidencias/      # capturas de pantalla de las pruebas
 ├── .env             # tus claves (NO va a Git)
 ├── .env.example     # plantilla sin claves reales (sí va a Git)
@@ -137,14 +149,14 @@ Se eligió **CommonJS** (`require` / `module.exports`) y se usa de forma consist
 | --- | --- | --- |
 | `index.js` | Orquesta los tres pasos y maneja los errores. | `main()` |
 | `mundo.js` | Valida, crea, guarda y lee el mundo. | `crearMundo`, `guardarMundo`, `leerMundo` |
-| `texto.js` | Consulta al modelo de lenguaje. | `describirMundo` |
-| `imagen.js` | Consulta al modelo de imágenes y devuelve los bytes. | `generarImagen` |
+| `verso.js` | Consulta al modelo de lenguaje. | `escribirVerso` |
+| `voz.js` | Consulta al modelo de voz y devuelve los bytes. | `generarVoz` |
 
 ## ¿Cómo se crea el `id`?
 
 El `id` son los **primeros 8 caracteres** del hash (`object-hash`) calculado sobre
-`{ situacion, mundo, colores }`. La fecha `creadoEn` **no** entra en el hash: si entrara,
-el `id` cambiaría en cada ejecución y nunca podríamos reutilizar el JSON, el `.txt` ni la imagen.
+`{ situacion, mundo, sentimientos }`. La fecha `creadoEn` **no** entra en el hash: si entrara,
+el `id` cambiaría en cada ejecución y nunca podríamos reutilizar el JSON, el `.txt` ni el audio.
 Los mismos datos producen siempre el mismo `id`.
 
 ## Manejo de errores
@@ -155,7 +167,8 @@ Los errores técnicos se traducen a mensajes claros en español:
 | --- | --- | --- |
 | Clave inválida o sin permisos | Estado 401 o 403 | La API key no es válida. Revisa tu archivo .env. |
 | Límite de uso | Estado 402 o 429 | Superaste el límite gratuito. Espera un momento. |
-| Modelo o URL incorrectos | Estado 404 o 410 | El modelo o la URL no existen. Revisa tu configuración. |
+| Petición rechazada | Estado 400 | El servicio rechazó la petición. Revisa el modelo, la voz o que el verso no supere los 200 caracteres. |
+| Modelo, voz o URL incorrectos | Estado 404 o 410 | El modelo o la URL no existen. Revisa tu configuración. |
 | Sin conexión o URL mal escrita | `fetch` lanza `TypeError` | No se pudo conectar. Revisa tu internet o la URL. |
 | Se acabó el tiempo de espera | `error.name === 'TimeoutError'` | El servicio tardó demasiado en responder. |
 
@@ -166,14 +179,14 @@ con `process.exitCode = 1`. Al ejecutarlo de nuevo, continúa desde donde quedó
 
 Cada ejecución que llega a las APIs gasta créditos. Por eso el programa:
 
-- Si `descripciones/mundo_<id>.txt` ya existe, **no** llama al modelo de texto.
-- Si `imagenes/mundo_<id>.jpg` ya existe, **no** llama al modelo de imágenes.
+- Si `versos/mundo_<id>.txt` ya existe, **no** llama al modelo de texto.
+- Si `audios/mundo_<id>.wav` ya existe, **no** llama al modelo de voz.
 
 ## Publicación (`npm publish --dry-run`)
 
 Se ejecuta `npm publish --dry-run` para ver **qué archivos se publicarían** sin publicar de verdad.
-Con el `.gitignore` en su lugar, el paquete **no** incluye `.env`, `data/`, `descripciones/`
-ni `imagenes/`: npm ignora lo que está en el `.gitignore` cuando no existe un `.npmignore`.
+Con el `.gitignore` en su lugar, el paquete **no** incluye `.env`, `data/`, `versos/` ni
+`audios/`: npm ignora lo que está en el `.gitignore` cuando no existe un `.npmignore`.
 
 ### Experimento obligatorio con `.gitignore`
 
@@ -190,39 +203,40 @@ Las capturas de ambos resultados están en `evidencias/`.
 > **Nota sobre la ruta del proyecto:** la carpeta del taller se llama `Taller#1`, y el carácter
 > `#` rompe `npm pack` / `npm publish` (npm interpreta la ruta como una URL y corta en el `#`).
 > Para poder ejecutar el `--dry-run` se usó un acceso directo (junction) a una ruta sin `#`:
-> `New-Item -ItemType Junction -Path "$env:TEMP\mundos-ia-link" -Target "<ruta del proyecto>"`.
+> `New-Item -ItemType Junction -Path "$env:TEMP\versos-ia-link" -Target "<ruta del proyecto>"`.
 > `npm start`, `npm install` y `npm pkg get` sí funcionan en la ruta original.
 
 ## Preguntas de reflexión
 
 **1. ¿Por qué el id se calcula sin la fecha? ¿Qué pasaría si la incluyeras?**
 Porque el `id` debe ser el mismo para los mismos datos y así el programa puede reutilizar el
-JSON, el `.txt` y la imagen. Si incluyeras `creadoEn`, el `id` cambiaría en cada ejecución,
+JSON, el `.txt` y el audio. Si incluyeras `creadoEn`, el `id` cambiaría en cada ejecución,
 se generarían archivos nuevos cada vez y se gastaría la cuota gratuita sin necesidad.
 
-**2. ¿Por qué se le pide al modelo de texto la descripción en inglés?**
-Porque los modelos de generación de imágenes entienden mejor el inglés: casi todo su
-entrenamiento y sus prompts de ejemplo están en ese idioma. Una descripción en inglés suele dar
-imágenes más coherentes con lo pedido que la misma descripción en español.
+**2. ¿Por qué el idioma del verso debe coincidir con el idioma de la voz?**
+Porque el modelo de texto escribe el verso y el de voz lo lee tal cual. Si el verso está en
+español y la voz en inglés, la voz intenta pronunciar palabras que no conoce: el resultado suena
+con acento extraño y muchas veces ininteligible. Por eso `VERSO_IDIOMA` debe igualar el idioma
+de `VOZ_NOMBRE`.
 
-**3. ¿Qué diferencia hay entre una respuesta JSON de texto y una respuesta con los bytes de una imagen? ¿Qué es base64?**
-El texto llega como JSON (caracteres que se leen con `respuesta.json()`). La imagen es binaria:
+**3. ¿Qué diferencia hay entre una respuesta JSON de texto y una respuesta con los bytes de un audio? ¿Qué es base64?**
+El texto llega como JSON (caracteres que se leen con `respuesta.json()`). El audio es binario:
 o llega como bytes (con `respuesta.arrayBuffer()`) o como texto **base64** dentro de un JSON.
 base64 es una forma de representar datos binarios usando solo caracteres de texto, para poder
 viajarlos dentro de un JSON; se vuelve a binario con `Buffer.from(texto, 'base64')`.
 
-**4. ¿Qué pasaría si guardas la imagen con 'utf-8'? ¿Por qué?**
-El archivo quedaría dañado y no se abriría. Al escribir con `'utf-8'`, Node interpreta los
-bytes como texto y los reemplaza/codifica mal; una imagen es binaria y debe guardarse tal cual,
+**4. ¿Qué pasaría si guardas el audio con 'utf-8'? ¿Por qué?**
+El archivo quedaría dañado y no se reproduciría. Al escribir con `'utf-8'`, Node interpreta los
+bytes como texto y los reemplaza/codifica mal; un audio es binario y debe guardarse tal cual,
 sin pasar codificación: `fs.writeFileSync(ruta, bytes)`.
 
 **5. ¿Qué pasos consumen cuota gratuita y cómo evitaste repetirlos?**
-El paso 2 (modelo de texto) y el paso 3 (modelo de imágenes). Se evita repetirlos comprobando
-con `fs.existsSync` si el `.txt` o el `.jpg` ya existen: si existen, se reutiliza su contenido
+El paso 2 (modelo de texto) y el paso 3 (modelo de voz). Se evita repetirlos comprobando
+con `fs.existsSync` si el `.txt` o el `.wav` ya existen: si existen, se reutiliza su contenido
 y no se llama a la API.
 
 **6. Si usaste IA: ¿qué fue lo más difícil de pedirle y qué parte tuviste que corregir tú?**
 Lo más difícil fue que respetara las herramientas permitidas (sin `dotenv`, `axios` ni SDK de
-proveedores). Hubo que corregir el manejo de la imagen: hay que decodificar el base64 con
+proveedores). Hubo que corregir el manejo del audio: hay que decodificar el base64 con
 `Buffer.from(..., 'base64')` y guardar sin `'utf-8'`, porque al principio el archivo quedaba
 dañado. Ver `PROMPT.md` para el detalle.
